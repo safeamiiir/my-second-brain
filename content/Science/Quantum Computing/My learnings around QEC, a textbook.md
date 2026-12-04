@@ -10,7 +10,19 @@ updated: 2026-12-04
 
 # From Surface Code to Decoder: One Fault-Tolerant Shot in Six Acts
 
-This chapter follows one fault-tolerant computation from start to finish, in six acts: where the information lives, the rules a circuit must obey, how those rules look in spacetime, one run on hardware, how errors are flagged, and how they are corrected. Acts 4 to 6 follow the same example shot, so the bits can be traced from raw measurement to final answer.
+This chapter follows one fault-tolerant computation from start to finish, in six acts: where the information lives, the rules a circuit must obey, how those rules look in spacetime, one run on hardware, how errors are flagged, and how they are corrected. [[#Act 4 · Execution a shot and its measurement record|Acts 4 to 6]] follow the same example shot, so the bits can be traced from raw measurement to final answer.
+
+
+**Contents**
+
+- [[#Act 0 · Paulis and Cliffords|Act 0 · Paulis and Cliffords]]
+- [[#Act 1 · Space the surface code and its logical strings|Act 1 · Space: the surface code and its logical strings]]
+- [[#Act 2 · Algebra stabiliser flows|Act 2 · Algebra: stabiliser flows]]
+- [[#Act 3 · Geometry rounds, spacetime and correlation surfaces|Act 3 · Geometry: rounds, spacetime and correlation surfaces]]
+- [[#Act 4 · Execution a shot and its measurement record|Act 4 · Execution: a shot and its measurement record]]
+- [[#Act 5 · Verification detectors and observables|Act 5 · Verification: detectors and observables]]
+- [[#Act 6 · Error correction the decoder|Act 6 · Error correction: the decoder]]
+- [[#Glossary and sources|Glossary and sources]]
 
 ## Act 0 · Paulis and Cliffords
 
@@ -48,7 +60,7 @@ Every Clifford can be built from just **H, S and CNOT**, known as the *generator
 
 Cliffords matter because:
 
-- **Stabiliser flows (Act 2) only work for Cliffords.**
+- **[[#Act 2 · Algebra stabiliser flows|Stabiliser flows (Act 2)]] only work for Cliffords.**
 - **They are cheap to simulate**, which is how Stim handles thousands of qubits.
 
 > [!tip] Fun fact
@@ -75,9 +87,21 @@ A distance-d surface code stores one logical qubit in d × d data qubits, watche
 A logical operator is a string of single-qubit Paulis that commutes with every check but is not itself a product of checks. Z̄ runs between the two edges that carry Z-checks; X̄ runs between the two edges with X-checks. Their paths cross on one qubit, so they anticommute, just as Z and X do on a bare qubit. The shortest such string has d qubits, which is what "distance" means.
 
 ![[qec-act1-surface-code.png]]
-*Rotated surface code, distance 3 · measure qubits not drawn*
+*Rotated surface code, distance 3 · 9 data qubits and 8 ancillas, 17 in total*
 
 In practice logical Paulis are rarely applied as pulses: they are tracked in software. Reading Z̄ out means measuring every data qubit in Z and taking the parity along one row.
+
+### How a check is measured: the ancilla qubit
+
+Each check has its own helper qubit at its centre, called the **ancilla qubit**. You will also see it called the **measure qubit** or **syndrome qubit**; the names mean the same thing. Take the top-left Z-check (bold in the diagram), which watches the 4 data qubits at its corners:
+
+1. Reset the ancilla to 0.
+2. Apply 4 CNOTs, each with one corner as control and the ancilla as target. Every corner that is 1 flips the ancilla once.
+3. Measure the ancilla. It reads 0 if an even number of corners are 1, and 1 if odd: the XOR of the 4 corners.
+
+The data qubits are never read directly, so their superposition survives. The ancilla's result is the check's **syndrome bit** for that round; the ancilla is then reset and reused in the next round.
+
+The number of data qubits a check touches is its **weight**: 4 for the squares, 2 for the half-discs on the edges. A distance-3 patch therefore has 9 data qubits plus 8 ancillas, 17 qubits in total.
 
 ## Act 2 · Algebra: stabiliser flows
 
@@ -88,7 +112,7 @@ To design a logical gate, you first write the flows it must have on logical oper
 ![[qec-act2-stabiliser-flows.png]]
 *Stabiliser flows · a CNOT example and the four kinds of flow*
 
-The highlighted kind, a flow from nothing to nothing, is the seed of every detector in Act 5.
+The highlighted kind, a flow from nothing to nothing, is the seed of every detector [[#Act 5 · Verification detectors and observables|in Act 5]].
 
 ## Act 3 · Geometry: rounds, spacetime and correlation surfaces
 
@@ -99,18 +123,23 @@ The surface is the flow drawn in spacetime; the flow is the surface written as a
 ![[qec-act3-spacetime.png]]
 *Four rounds of a surface-code memory · the shaded sheet is Z̄'s correlation surface*
 
-The surface is not unique. Multiplying it by any closed detecting region (Act 5) gives another valid surface for the same flow.
+The surface is not unique. Multiplying it by any closed [[#Act 5 · Verification detectors and observables|detecting region (Act 5)]] gives another valid surface for the same flow.
 
 ## Act 4 · Execution: a shot and its measurement record
 
 A shot is one complete run of the circuit, from reset to final readout. It leaves a measurement record: one bit per check per round, then one bit per data qubit at the end. Noise is not only bit flips on idle qubits: gates, resets and measurements can all fail too.
+
+In the diagram below, the two kinds of bits come from different qubits:
+
+- **Round rows (C1–C4)**: ancilla readouts. Each square is one ancilla's syndrome bit for that round.
+- **Data readout row**: the 9 data qubits, measured directly, once, at the very end. Ancillas play no part in this row.
 
 One shot tells you little. Experiments run thousands to millions of shots and count how often the decoded answer is wrong; that fraction is the logical error rate.
 
 ![[qec-act4-shot.png]]
 *Illustrative measurement record for one shot · bits are made up for the example*
 
-The raw bits are not alarms by themselves. What matters is whether a bit changes when it should not, which is exactly what Act 5 formalises.
+The raw bits are not alarms by themselves. What matters is whether a bit changes when it should not, which is exactly [[#Act 5 · Verification detectors and observables|what Act 5 formalises]].
 
 ## Act 5 · Verification: detectors and observables
 
@@ -122,6 +151,33 @@ An open flow that ends on the final readout becomes an **observable**: the list 
 *Same shot as Act 4 · detection events on the left, the logical observable on the right*
 
 A single error usually lights two detectors (one if it touches a boundary). The decoder never sees the error itself, only these endpoints.
+
+### How detectors and observables relate
+
+They are two sides of the same bookkeeping. Both are just "XOR these measurement bits", and both come from flows: closed flows become detectors, open flows become observables ([[#Act 2 · Algebra stabiliser flows|Act 2]]). The difference is what you expect from them:
+
+- **A detector** should always be 0. It is an alarm you can see.
+- **An observable** is the answer, 0 or 1. Noise may have flipped it, and looking at it alone cannot tell you.
+
+The link between them is the error itself. Every error does two things at once: it lights some detectors, which you can see, and it may flip the observable, which you cannot. Each possible error is recorded with both effects. The decoder works backwards: from the lit detectors it guesses the error, then reads off whether that error flips the observable ([[#Act 6 · Error correction the decoder|Act 6]]).
+
+> [!example] Analogy
+> The observable is a sealed box you are not allowed to open, and the detectors are smoke alarms placed around it. You never look inside the box. The pattern of alarms tells you where the fire went, and so whether it reached the box.
+
+### Two more terms: detecting region and DEM
+
+Back to our shot. C1 and C2 both lit up between rounds 2 and 3. Let C1 be the top-left Z-check and C2 the bottom-right one; the two squares share exactly one data qubit, the centre one.
+
+**Detecting region.** A detector is only a few measurement bits, but it watches a patch of the chip over a stretch of time. Its detecting region is every place (which qubit, at which moment) where an error would flip it. C1's detector for rounds 2→3 watches C1's 4 corner qubits between those two rounds, plus its ancilla and CNOTs. Being a Z-check, it reacts to X and Y errors there. C2's region is the same around the bottom-right square. The centre qubit sits in both regions, so an X error there (error A) lights both detectors: exactly the pattern we saw.
+
+**Detector error model (DEM).** Before any shot runs, a tool such as Stim goes through every place where an error could happen. For each one it writes one line: how likely it is (p), which detectors it lights (D), and which observables it flips (L). That list is the DEM. Two of its lines for our patch:
+
+![[qec-act5-detecting-regions-dem.png]]
+*Same shot as Acts 4–6 · error A is what happened; error B is shown for contrast*
+
+Error A lights D1 and D2 and leaves L0 alone, so the answer is safe. Error B lights only D1 and flips L0, because it sits on the Z̄ row. The decoder never sees the circuit, only the DEM and the lit detectors. Each DEM line becomes one edge of its matching graph, which is why [[#Act 6 · Error correction the decoder|Act 6]] matches D1 and D2 with a single edge that does not cross Z̄.
+
+In short: detecting regions are the circuit's view (where each detector can see errors), and the DEM is the decoder's view (each error as a list of effects). The DEM is worked out from the detecting regions.
 
 ## Act 6 · Error correction: the decoder
 
@@ -141,22 +197,22 @@ The decoder fails when its guess and the real error together form a logical stri
 | Term | In plain words | Example from this chapter |
 | --- | --- | --- |
 | Pauli | One of four basic qubit operations: I (nothing), X (bit flip), Z (phase flip), Y (both). Every error can be described with them. | Z̄ is built from Z Paulis. |
-| Clifford gate | A gate that turns any Pauli into another Pauli, such as H, S and CNOT. Clifford circuits are easy to simulate; T is not a Clifford. | The CNOT in Act 2. |
-| Physical qubit | A real, noisy qubit on the chip. On its own it loses information quickly. | The nine grey dots in Act 1. |
-| Logical qubit | One reliable qubit spread across many physical ones, so no single fault can destroy it. | The whole d = 3 patch in Act 1. |
-| Stabiliser (check) | A small group of qubits whose combined parity is measured again and again. Without noise its value never changes, so a change means something went wrong. | Each coloured square or half-disc in Act 1. |
+| Clifford gate | A gate that turns any Pauli into another Pauli, such as H, S and CNOT. Clifford circuits are easy to simulate; T is not a Clifford. | The CNOT [[#Act 2 · Algebra stabiliser flows\|in Act 2]]. |
+| Physical qubit | A real, noisy qubit on the chip. On its own it loses information quickly. | The nine grey dots [[#Act 1 · Space the surface code and its logical strings\|in Act 1]]. |
+| Logical qubit | One reliable qubit spread across many physical ones, so no single fault can destroy it. | The whole d = 3 patch [[#Act 1 · Space the surface code and its logical strings\|in Act 1]]. |
+| Stabiliser (check) | A small group of qubits whose combined parity is measured again and again. Without noise its value never changes, so a change means something went wrong. | Each coloured square or half-disc [[#Act 1 · Space the surface code and its logical strings\|in Act 1]]. |
 | Logical operator (X̄, Z̄) | A chain of single-qubit operations that acts on the logical qubit as a whole. No check can see it, which is why it can carry the information safely. | Z̄ is a row of Z operations from the left edge to the right. |
-| Code distance d | The length of the shortest logical operator. Noise must corrupt at least about d/2 qubits in a line to fool the decoder, so bigger d means fewer failures. | d = 3 in Act 1. |
-| Stabiliser flow | A rule saying what a circuit turns one Pauli into, e.g. "X on the control comes out as X on both qubits". Flows are the spec a circuit must meet. | The CNOT's four flows in Act 2. |
-| Round | One pass in which every check is measured once. A memory experiment repeats rounds many times. | Each grey layer in Act 3. |
-| Spacetime block | The rounds stacked on top of each other: chip in two directions, time in the third. | The stack in Act 3. |
-| Correlation surface | A logical operator traced through time, forming a sheet. It is a flow drawn as a picture. | The shaded sheet in Act 3. |
-| Shot | One complete run of the circuit, start to finish. Thousands are run to measure how often things fail. | Shot 1 in Act 4. |
-| Measurement record | Every bit the hardware produced in one shot, in order. Raw bits alone do not tell you whether an error happened. | The filled and empty squares in Act 4. |
-| Detector | A few measurement bits whose XOR should be 0 if nothing went wrong. A 1 is a detection event: an alarm. | C1 and C2 lighting up between rounds 2 and 3 in Act 5. |
-| Observable | The measurement bits you XOR to get the logical answer. Unlike a detector, it can be 0 or 1; noise may flip it. | The top row of data bits, 1 ⊕ 0 ⊕ 1 = 0, in Act 5. |
-| Decoder | A fast classical program that looks at the detection events, guesses the errors behind them, and says whether the observable was flipped. | The matching graph in Act 6. |
-| Logical error | The decoder's guess is wrong in a way that flips the answer. The rate of these, per shot or per round, is the headline number for a QEC experiment. | "When it fails" in Act 6. |
+| Code distance d | The length of the shortest logical operator. Noise must corrupt at least about d/2 qubits in a line to fool the decoder, so bigger d means fewer failures. | d = 3 [[#Act 1 · Space the surface code and its logical strings\|in Act 1]]. |
+| Stabiliser flow | A rule saying what a circuit turns one Pauli into, e.g. "X on the control comes out as X on both qubits". Flows are the spec a circuit must meet. | The CNOT's four flows [[#Act 2 · Algebra stabiliser flows\|in Act 2]]. |
+| Round | One pass in which every check is measured once. A memory experiment repeats rounds many times. | Each grey layer [[#Act 3 · Geometry rounds, spacetime and correlation surfaces\|in Act 3]]. |
+| Spacetime block | The rounds stacked on top of each other: chip in two directions, time in the third. | The stack [[#Act 3 · Geometry rounds, spacetime and correlation surfaces\|in Act 3]]. |
+| Correlation surface | A logical operator traced through time, forming a sheet. It is a flow drawn as a picture. | The shaded sheet [[#Act 3 · Geometry rounds, spacetime and correlation surfaces\|in Act 3]]. |
+| Shot | One complete run of the circuit, start to finish. Thousands are run to measure how often things fail. | Shot 1 [[#Act 4 · Execution a shot and its measurement record\|in Act 4]]. |
+| Measurement record | Every bit the hardware produced in one shot, in order. Raw bits alone do not tell you whether an error happened. | The filled and empty squares [[#Act 4 · Execution a shot and its measurement record\|in Act 4]]. |
+| Detector | A few measurement bits whose XOR should be 0 if nothing went wrong. A 1 is a detection event: an alarm. | C1 and C2 lighting up between rounds 2 and 3 [[#Act 5 · Verification detectors and observables\|in Act 5]]. |
+| Observable | The measurement bits you XOR to get the logical answer. Unlike a detector, it can be 0 or 1; noise may flip it. | The top row of data bits, 1 ⊕ 0 ⊕ 1 = 0, [[#Act 5 · Verification detectors and observables\|in Act 5]]. |
+| Decoder | A fast classical program that looks at the detection events, guesses the errors behind them, and says whether the observable was flipped. | The matching graph [[#Act 6 · Error correction the decoder\|in Act 6]]. |
+| Logical error | The decoder's guess is wrong in a way that flips the answer. The rate of these, per shot or per round, is the headline number for a QEC experiment. | "When it fails" [[#Act 6 · Error correction the decoder\|in Act 6]]. |
 
 Sources:
 
