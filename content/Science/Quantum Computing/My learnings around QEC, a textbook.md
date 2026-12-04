@@ -1,6 +1,10 @@
 ---
-title: "My learnings around QEC, a textbook"
-tags: [quantum-computing, qec, learning]
+title: My learnings around QEC, a textbook
+tags:
+  - quantum-computing
+  - qec
+  - learning
+  - ai-generated
 updated: 2026-12-04
 ---
 
